@@ -7,6 +7,7 @@ export default function Navbar() {
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const firstName = user?.name?.trim() ? user.name.trim().split(' ')[0] : 'User'
 
   const handleLogout = () => {
     logout()
@@ -46,7 +47,7 @@ export default function Navbar() {
           <div className="hidden md:flex items-center gap-3">
             {user ? (
               <div className="flex items-center gap-3">
-                <span className="text-sm text-gray-600">Hi, <span className="font-semibold text-gray-900">{user.name.split(' ')[0]}</span></span>
+                <span className="text-sm text-gray-600">Hi, <span className="font-semibold text-gray-900">{firstName}</span></span>
                 <button onClick={handleLogout} className="btn-secondary text-sm py-2 px-4">Logout</button>
               </div>
             ) : (

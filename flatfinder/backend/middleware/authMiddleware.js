@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { findUserById, isMemoryStoreEnabled, publicUserFields } = require('../utils/memoryStore');
 
 const protect = async (req, res, next) => {
   let token;
@@ -7,7 +8,15 @@ const protect = async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
+      if (isMemoryStoreEnabled()) {
+        const user = findUserById(decoded.id);
+        if (!user) {
+          return res.status(401).json({ message: 'Not authorized, token failed' });
+        }
+        req.user = publicUserFields(user);
+      } else {
+        req.user = await User.findById(decoded.id).select('-password');
+      }
       next();
     } catch (error) {
       res.status(401).json({ message: 'Not authorized, token failed' });

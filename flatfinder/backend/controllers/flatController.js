@@ -1,9 +1,30 @@
 const Flat = require('../models/Flat');
 const Booking = require('../models/Booking');
+const {
+  createBooking: createMemoryBooking,
+  createFlat: createMemoryFlat,
+  deleteFlat: deleteMemoryFlat,
+  findBookingById,
+  findFlatById,
+  hydrateBooking,
+  hydrateFlat,
+  isMemoryStoreEnabled,
+  listBookings,
+  listBookingsForUser,
+  listFlats,
+  listFlatsByOwner,
+  updateBooking,
+  updateFlat: updateMemoryFlat,
+} = require('../utils/memoryStore');
 
 const getAllFlats = async (req, res) => {
   try {
     const { city, minPrice, maxPrice, bedrooms, type, available } = req.query;
+
+    if (isMemoryStoreEnabled()) {
+      return res.json(listFlats({ city, minPrice, maxPrice, bedrooms, type, available }));
+    }
+
     const filter = {};
 
     if (city) filter.city = { $regex: city, $options: 'i' };
@@ -27,6 +48,12 @@ const getAllFlats = async (req, res) => {
 
 const getFlatById = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const flat = hydrateFlat(findFlatById(req.params.id));
+      if (!flat) return res.status(404).json({ message: 'Flat not found' });
+      return res.json(flat);
+    }
+
     const flat = await Flat.findById(req.params.id).populate('owner', 'name email phone');
     if (!flat) return res.status(404).json({ message: 'Flat not found' });
     res.json(flat);
@@ -56,6 +83,26 @@ const createFlat = async (req, res) => {
       return res.status(400).json({ message: 'Please provide all required fields' });
     }
 
+    if (isMemoryStoreEnabled()) {
+      const flat = createMemoryFlat({
+        title,
+        description,
+        price,
+        location,
+        city,
+        bedrooms,
+        bathrooms,
+        area,
+        amenities: amenities || [],
+        images: images || [],
+        type: type || 'apartment',
+        available,
+        owner: req.user._id,
+      });
+
+      return res.status(201).json(flat);
+    }
+
     const flat = await Flat.create({
       title, description, price, location, city, bedrooms, bathrooms, area,
       amenities: amenities || [],
@@ -73,6 +120,18 @@ const createFlat = async (req, res) => {
 
 const updateFlat = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const flat = findFlatById(req.params.id);
+      if (!flat) return res.status(404).json({ message: 'Flat not found' });
+
+      if (flat.owner !== req.user._id && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Not authorized to update this flat' });
+      }
+
+      const updated = updateMemoryFlat(req.params.id, req.body);
+      return res.json(updated);
+    }
+
     const flat = await Flat.findById(req.params.id);
     if (!flat) return res.status(404).json({ message: 'Flat not found' });
 
@@ -89,6 +148,18 @@ const updateFlat = async (req, res) => {
 
 const deleteFlat = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const flat = findFlatById(req.params.id);
+      if (!flat) return res.status(404).json({ message: 'Flat not found' });
+
+      if (flat.owner !== req.user._id && req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Not authorized to delete this flat' });
+      }
+
+      deleteMemoryFlat(req.params.id);
+      return res.json({ message: 'Flat deleted successfully' });
+    }
+
     const flat = await Flat.findById(req.params.id);
     if (!flat) return res.status(404).json({ message: 'Flat not found' });
 
@@ -106,6 +177,30 @@ const deleteFlat = async (req, res) => {
 const createBooking = async (req, res) => {
   try {
     const { startDate, endDate, message } = req.body;
+
+    if (isMemoryStoreEnabled()) {
+      const flat = findFlatById(req.params.id);
+
+      if (!flat) return res.status(404).json({ message: 'Flat not found' });
+      if (!flat.available) return res.status(400).json({ message: 'Flat is not available' });
+
+      const start = new Date(startDate);
+      const end = new Date(endDate);
+      const days = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+      if (days <= 0) return res.status(400).json({ message: 'Invalid dates' });
+
+      const booking = createMemoryBooking({
+        flat: flat._id,
+        user: req.user._id,
+        startDate: start,
+        endDate: end,
+        totalPrice: flat.price * days,
+        message,
+      });
+
+      return res.status(201).json(booking);
+    }
+
     const flat = await Flat.findById(req.params.id);
 
     if (!flat) return res.status(404).json({ message: 'Flat not found' });
@@ -137,6 +232,10 @@ const createBooking = async (req, res) => {
 
 const getUserBookings = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      return res.json(listBookingsForUser(req.user._id));
+    }
+
     const bookings = await Booking.find({ user: req.user._id })
       .populate('flat', 'title location price city images')
       .sort('-createdAt');
@@ -148,6 +247,10 @@ const getUserBookings = async (req, res) => {
 
 const getAllBookings = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      return res.json(listBookings());
+    }
+
     const bookings = await Booking.find()
       .populate('flat', 'title location price')
       .populate('user', 'name email')
@@ -160,6 +263,16 @@ const getAllBookings = async (req, res) => {
 
 const updateBookingStatus = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const booking = findBookingById(req.params.bookingId);
+      if (!booking) return res.status(404).json({ message: 'Booking not found' });
+
+      const updated = updateBooking(req.params.bookingId, {
+        status: req.body.status || booking.status,
+      });
+      return res.json(updated);
+    }
+
     const booking = await Booking.findById(req.params.bookingId);
     if (!booking) return res.status(404).json({ message: 'Booking not found' });
 
@@ -173,6 +286,10 @@ const updateBookingStatus = async (req, res) => {
 
 const getMyFlats = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      return res.json(listFlatsByOwner(req.user._id));
+    }
+
     const flats = await Flat.find({ owner: req.user._id }).sort('-createdAt');
     res.json(flats);
   } catch (error) {

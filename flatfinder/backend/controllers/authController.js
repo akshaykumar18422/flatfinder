@@ -1,5 +1,16 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const {
+  createUser,
+  deleteUser: deleteMemoryUser,
+  findUserByEmail,
+  findUserById,
+  isMemoryStoreEnabled,
+  listUsers,
+  matchUserPassword,
+  publicUserFields,
+  updateUser,
+} = require('../utils/memoryStore');
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
@@ -11,6 +22,19 @@ const registerUser = async (req, res) => {
 
     if (!name || !email || !password) {
       return res.status(400).json({ message: 'Please provide all required fields' });
+    }
+
+    if (isMemoryStoreEnabled()) {
+      const userExists = findUserByEmail(email);
+      if (userExists) {
+        return res.status(400).json({ message: 'User already exists' });
+      }
+
+      const user = createUser({ name, email, password, phone });
+      return res.status(201).json({
+        ...user,
+        token: generateToken(user._id),
+      });
     }
 
     const userExists = await User.findOne({ email });
@@ -40,6 +64,19 @@ const loginUser = async (req, res) => {
       return res.status(400).json({ message: 'Please provide email and password' });
     }
 
+    if (isMemoryStoreEnabled()) {
+      const user = findUserByEmail(email);
+      if (!user || !(await matchUserPassword(user._id, password))) {
+        return res.status(401).json({ message: 'Invalid email or password' });
+      }
+
+      const publicUser = publicUserFields(user);
+      return res.json({
+        ...publicUser,
+        token: generateToken(publicUser._id),
+      });
+    }
+
     const user = await User.findOne({ email });
     if (!user || !(await user.matchPassword(password))) {
       return res.status(401).json({ message: 'Invalid email or password' });
@@ -59,6 +96,11 @@ const loginUser = async (req, res) => {
 
 const getProfile = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const user = findUserById(req.user._id);
+      return res.json(publicUserFields(user));
+    }
+
     const user = await User.findById(req.user._id).select('-password');
     res.json(user);
   } catch (error) {
@@ -68,6 +110,24 @@ const getProfile = async (req, res) => {
 
 const updateProfile = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const user = updateUser(req.user._id, {
+        name: req.body.name,
+        email: req.body.email,
+        phone: req.body.phone,
+        password: req.body.password,
+      });
+
+      if (!user) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+
+      return res.json({
+        ...user,
+        token: generateToken(user._id),
+      });
+    }
+
     const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
@@ -91,6 +151,10 @@ const updateProfile = async (req, res) => {
 
 const getAllUsers = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      return res.json(listUsers());
+    }
+
     const users = await User.find().select('-password');
     res.json(users);
   } catch (error) {
@@ -100,6 +164,12 @@ const getAllUsers = async (req, res) => {
 
 const deleteUser = async (req, res) => {
   try {
+    if (isMemoryStoreEnabled()) {
+      const removed = deleteMemoryUser(req.params.id);
+      if (!removed) return res.status(404).json({ message: 'User not found' });
+      return res.json({ message: 'User deleted successfully' });
+    }
+
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
     await user.deleteOne();

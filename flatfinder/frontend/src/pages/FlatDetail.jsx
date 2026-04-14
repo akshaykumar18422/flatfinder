@@ -134,7 +134,7 @@ export default function FlatDetail() {
               <h3 className="font-semibold text-gray-900 mb-3">Owner Details</h3>
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center text-primary-700 font-bold text-lg">
-                  {flat.owner.name?.charAt(0).toUpperCase()}
+                  {flat.owner.name ? flat.owner.name.charAt(0).toUpperCase() : 'O'}
                 </div>
                 <div>
                   <div className="font-semibold text-gray-900">{flat.owner.name}</div>

@@ -119,7 +119,7 @@ export default function AdminDashboard() {
                 <div key={user._id} className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center text-primary-700 font-bold text-sm">
-                      {user.name?.charAt(0).toUpperCase()}
+                      {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                     </div>
                     <div>
                       <div className="text-sm font-medium text-gray-900">{user.name}</div>
