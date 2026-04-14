@@ -38,7 +38,7 @@ export default function Navbar() {
                 <Link to="/flats/add" className={`text-sm font-medium transition-colors ${isActive('/flats/add') ? 'text-primary-600' : 'text-gray-600 hover:text-gray-900'}`}>List Flat</Link>
                 <Link to="/dashboard" className={`text-sm font-medium transition-colors ${isActive('/dashboard') ? 'text-primary-600' : 'text-gray-600 hover:text-gray-900'}`}>Dashboard</Link>
                 {user.role === 'admin' && (
-                  <Link to="/admin" className={`text-sm font-medium transition-colors ${isActive('/admin') ? 'text-primary-600' : 'text-gray-600 hover:text-gray-900'}`}>Admin</Link>
+                  <Link to="/admin/overview" className={`text-sm font-medium transition-colors ${location.pathname.startsWith('/admin') ? 'text-primary-600' : 'text-gray-600 hover:text-gray-900'}`}>Admin</Link>
                 )}
               </>
             )}
@@ -73,7 +73,7 @@ export default function Navbar() {
               <>
                 <Link to="/flats/add" className="text-sm font-medium text-gray-700 hover:text-primary-600 px-2 py-1" onClick={() => setMenuOpen(false)}>List Flat</Link>
                 <Link to="/dashboard" className="text-sm font-medium text-gray-700 hover:text-primary-600 px-2 py-1" onClick={() => setMenuOpen(false)}>Dashboard</Link>
-                {user.role === 'admin' && <Link to="/admin" className="text-sm font-medium text-gray-700 hover:text-primary-600 px-2 py-1" onClick={() => setMenuOpen(false)}>Admin</Link>}
+                {user.role === 'admin' && <Link to="/admin/overview" className="text-sm font-medium text-gray-700 hover:text-primary-600 px-2 py-1" onClick={() => setMenuOpen(false)}>Admin</Link>}
               </>
             )}
             <div className="flex gap-3 pt-2 border-t border-gray-100 mt-1">

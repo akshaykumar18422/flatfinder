@@ -17,7 +17,7 @@ export default function Login() {
     setLoading(true)
     try {
       const user = await login(form.email, form.password)
-      navigate(user.role === 'admin' ? '/admin' : '/dashboard')
+      navigate(user.role === 'admin' ? '/admin/overview' : '/dashboard')
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Please try again.')
     } finally {

@@ -31,10 +31,21 @@ const publicUserFields = (user) => {
 const getState = () => {
   if (!global.__flatfinderMemoryState) {
     const createdAt = now();
+    const adminId = createId('usr');
     const ownerId = createId('usr');
 
     global.__flatfinderMemoryState = {
       users: [
+        {
+          _id: adminId,
+          name: 'Demo Admin',
+          email: 'admin@flatfinder.demo',
+          phone: '+91 90000 00000',
+          role: 'admin',
+          passwordHash: bcrypt.hashSync('admin1234', 10),
+          createdAt,
+          updatedAt: createdAt,
+        },
         {
           _id: ownerId,
           name: 'Demo Owner',
